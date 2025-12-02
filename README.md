@@ -18,7 +18,7 @@ Triggers when your AWS spend crosses a defined threshold (e.g., ₹500 or $10).
 Sends notifications via:  
 - Email  
 - SMS  
-- Slack (optional)  
+- Slack [optional]
 - Teams (optional)
 
 ### ✅ 4. Weekly Cost Reports (Lambda)  
