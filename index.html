@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AWS Cost Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f8f9fa;
+            padding: 20px;
+            margin: 0;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 25px;
+        }
+
+        /* Summary Cards */
+        .cards {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            width: 230px;
+            box-shadow: 0px 3px 10px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #0073e6;
+        }
+
+        /* Chart Layout */
+        .charts {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        .chart-box {
+            width: 420px;
+            height: 420px;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0px 3px 10px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>AWS Weekly Cost Dashboard</h1>
+
+<!-- Summary Cards -->
+<div class="cards">
+    <div class="card">
+        <div>Total Weekly Cost</div>
+        <div id="totalCost" class="value">0</div>
+    </div>
+    <div class="card">
+        <div>Highest Service</div>
+        <div id="highestService" class="value">-</div>
+    </div>
+    <div class="card">
+        <div>Total Services</div>
+        <div id="totalServices" class="value">0</div>
+    </div>
+    <div class="card">
+        <div>Last Updated</div>
+        <div id="lastUpdated" class="value">-</div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="charts">
+    <div class="chart-box">
+        <canvas id="pieChart"></canvas>
+    </div>
+
+    <div class="chart-box">
+        <canvas id="lineChart"></canvas>
+    </div>
+</div>
+
+<script>
+
+fetch("https://cloud-cost-tracker-dashboard-pranit.s3.amazonaws.com/weekly-reports/cost-report-latest.json")
+    .then(res => res.json())
+    .then(data => {
+
+        const results = data.ResultsByTime;
+        const serviceMap = {};
+        let dailyCosts = [];
+
+        // Process cost data
+        results.forEach(day => {
+            let totalCostDay = 0;
+
+            day.Groups.forEach(svc => {
+                const name = svc.Keys[0];
+                const amount = parseFloat(svc.Metrics.UnblendedCost.Amount);
+
+                if (!serviceMap[name]) serviceMap[name] = 0;
+                serviceMap[name] += amount;
+
+                totalCostDay += amount;
+            });
+
+            dailyCosts.push(totalCostDay);
+        });
+
+        // Summary card values
+        const totalWeeklyCost = dailyCosts.reduce((a,b) => a+b, 0).toFixed(2);
+        const highestService = Object.entries(serviceMap).sort((a,b)=>b[1]-a[1])[0];
+        const totalServices = Object.keys(serviceMap).length;
+
+        document.getElementById("totalCost").textContent = `$${totalWeeklyCost}`;
+        document.getElementById("highestService").textContent = highestService ? highestService[0] : "-";
+        document.getElementById("totalServices").textContent = totalServices;
+        document.getElementById("lastUpdated").textContent = new Date().toISOString().split('T')[0];
+
+        // PIE CHART
+        new Chart(document.getElementById("pieChart"), {
+            type: "pie",
+            data: {
+                labels: Object.keys(serviceMap),
+                datasets: [{
+                    data: Object.values(serviceMap),
+                    backgroundColor: [
+                        "#ff6384", "#36a2eb", "#ffce56",
+                        "#4bc0c0", "#9966ff", "#ff9f40",
+                        "#ff6384", "#36a2eb"
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+        // LINE CHART
+        new Chart(document.getElementById("lineChart"), {
+            type: "line",
+            data: {
+                labels: results.map(r => r.TimePeriod.Start),
+                datasets: [{
+                    label: "Daily Cost ($)",
+                    data: dailyCosts,
+                    borderWidth: 3,
+                    borderColor: "#0073e6",
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+    })
+    .catch(err => {
+        document.body.innerHTML = "<h2>Error loading dashboard data</h2>" + err;
+    });
+
+</script>
+
+</body>
+</html>
